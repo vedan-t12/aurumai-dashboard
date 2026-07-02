@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AurumAI — XAU/USD Intelligence Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0b0d;
+    --panel:#131519;
+    --panel-border:#22252b;
+    --gold:#c9a24b;
+    --gold-bright:#e9c874;
+    --bull:#3fb95f;
+    --bear:#e0524a;
+    --neutral:#9aa1ad;
+    --text:#e9e7e1;
+    --text-dim:#8b909b;
+    --text-faint:#5c616b;
+    --mono:'IBM Plex Mono', monospace;
+    --display:'Space Grotesk', sans-serif;
+    --body:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(201,162,75,0.08), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--body);
+    padding:0 0 48px 0;
+    min-height:100vh;
+  }
+  ::selection{ background:rgba(201,162,75,0.35); }
+
+  /* ---------- Ticker ---------- */
+  .ticker-wrap{
+    background:#000;
+    border-bottom:1px solid var(--panel-border);
+    overflow:hidden;
+    white-space:nowrap;
+    padding:9px 0;
+    position:relative;
+  }
+  .ticker-wrap::before, .ticker-wrap::after{
+    content:'';
+    position:absolute; top:0; bottom:0; width:60px; z-index:2;
+  }
+  .ticker-wrap::before{ left:0; background:linear-gradient(90deg,#000,transparent); }
+  .ticker-wrap::after{ right:0; background:linear-gradient(270deg,#000,transparent); }
+  .ticker{
+    display:inline-block;
+    font-family:var(--mono);
+    font-size:12.5px;
+    letter-spacing:0.02em;
+    animation:scroll 38s linear infinite;
+    padding-left:100%;
+  }
+  .ticker span{ margin-right:48px; color:var(--text-dim); }
+  .ticker b{ color:var(--gold-bright); font-weight:600; }
+  .t-bear{ color:var(--bear); } .t-bull{ color:var(--bull); }
+  @keyframes scroll{ 0%{transform:translateX(0);} 100%{transform:translateX(-100%);} }
+
+  /* ---------- Header ---------- */
+  .topbar{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    padding:28px 32px 20px 32px; flex-wrap:wrap; gap:12px;
+    border-bottom:1px solid var(--panel-border);
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand-mark{
+    width:38px; height:38px; border-radius:50%;
+    background:conic-gradient(from 220deg, var(--gold-bright), var(--gold), #7a5f22, var(--gold-bright));
+    box-shadow:0 0 18px rgba(201,162,75,0.35);
+  }
+  .brand h1{
+    font-family:var(--display); font-size:20px; font-weight:600; letter-spacing:0.01em;
+  }
+  .brand p{ font-size:12px; color:var(--text-dim); margin-top:2px; font-family:var(--mono); }
+  .meta{ text-align:right; font-family:var(--mono); font-size:12px; color:var(--text-dim); }
+  .meta .dot{ color:var(--bull); }
+
+  /* ---------- Grid ---------- */
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(12, 1fr);
+    gap:18px;
+    padding:24px 32px;
+  }
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--panel-border);
+    border-radius:10px;
+    padding:20px 22px;
+    position:relative;
+    overflow:hidden;
+  }
+  .panel::before{
+    content:''; position:absolute; top:0; left:0; right:0; height:2px;
+    background:linear-gradient(90deg, transparent, var(--gold), transparent);
+    opacity:0.5;
+  }
+  .p-eyebrow{
+    font-family:var(--mono); font-size:10.5px; letter-spacing:0.14em; text-transform:uppercase;
+    color:var(--gold); margin-bottom:4px;
+  }
+  .p-title{ font-family:var(--display); font-size:16px; font-weight:600; margin-bottom:14px; }
+
+  .c-price{ grid-column:span 4; }
+  .c-gauge{ grid-column:span 4; }
+  .c-currency{ grid-column:span 4; }
+  .c-news{ grid-column:span 6; }
+  .c-statements{ grid-column:span 6; }
+  .c-calendar{ grid-column:span 7; }
+  .c-alerts{ grid-column:span 5; }
+  .c-risk{ grid-column:span 12; }
+
+  @media(max-width:1100px){
+    .c-price,.c-gauge,.c-currency,.c-news,.c-statements,.c-calendar,.c-alerts,.c-risk{ grid-column:span 12; }
+  }
+
+  /* ---------- Price panel ---------- */
+  .price-big{
+    font-family:var(--mono); font-weight:600; font-size:44px; color:var(--gold-bright);
+    line-height:1; margin-bottom:6px; letter-spacing:-0.01em;
+  }
+  .price-change{ display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:13px; color:var(--bear); margin-bottom:18px; }
+  .ohlc{ display:grid; grid-template-columns:1fr 1fr; gap:10px 18px; font-family:var(--mono); font-size:12.5px; }
+  .ohlc div{ display:flex; justify-content:space-between; border-bottom:1px dashed var(--panel-border); padding-bottom:6px; }
+  .ohlc span:first-child{ color:var(--text-faint); }
+
+  /* ---------- Gauge ---------- */
+  .gauge-wrap{ display:flex; flex-direction:column; align-items:center; }
+  .gauge-label{ font-family:var(--display); font-weight:700; font-size:22px; color:var(--bear); margin-top:-38px; }
+  .gauge-score{ font-family:var(--mono); font-size:12px; color:var(--text-dim); margin-bottom:14px; }
+  .driver-list{ width:100%; font-size:12px; margin-top:6px; }
+  .driver-list li{ list-style:none; display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--panel-border); color:var(--text-dim); }
+  .driver-list li:last-child{ border-bottom:none; }
+  .tag{ font-family:var(--mono); font-size:10.5px; padding:2px 7px; border-radius:20px; font-weight:600; }
+  .tag.bear{ background:rgba(224,82,74,0.12); color:var(--bear); }
+  .tag.bull{ background:rgba(63,185,95,0.12); color:var(--bull); }
+  .tag.mixed{ background:rgba(154,161,173,0.14); color:var(--neutral); }
+
+  /* ---------- Currency ---------- */
+  .cur-row{ display:grid; grid-template-columns:26px 46px 1fr 40px; align-items:center; gap:10px; margin-bottom:10px; }
+  .cur-rank{ font-family:var(--mono); color:var(--text-faint); font-size:11px; }
+  .cur-code{ font-family:var(--mono); font-weight:600; font-size:13px; }
+  .cur-bar-bg{ height:7px; background:#1c1e23; border-radius:4px; overflow:hidden; }
+  .cur-bar-fill{ height:100%; border-radius:4px; }
+  .cur-pct{ font-family:var(--mono); font-size:11px; color:var(--text-dim); text-align:right; }
+
+  /* ---------- News / statements ---------- */
+  .feed-item{ padding:12px 0; border-bottom:1px solid var(--panel-border); }
+  .feed-item:last-child{ border-bottom:none; padding-bottom:0; }
+  .feed-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:5px; }
+  .feed-title{ font-size:13.5px; font-weight:600; line-height:1.4; }
+  .feed-source{ font-family:var(--mono); font-size:10.5px; color:var(--text-faint); margin-top:3px; }
+  .feed-why{ font-size:12.5px; color:var(--text-dim); line-height:1.5; margin-top:5px; }
+
+  .stmt-name{ font-size:13.5px; font-weight:600; }
+  .stmt-quote{ font-size:12.5px; color:var(--text-dim); font-style:italic; margin:5px 0; line-height:1.5; border-left:2px solid var(--panel-border); padding-left:10px; }
+
+  /* ---------- Calendar ---------- */
+  table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  th{ text-align:left; font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-faint); padding-bottom:10px; border-bottom:1px solid var(--panel-border); font-weight:500; }
+  td{ padding:11px 6px; border-bottom:1px solid var(--panel-border); vertical-align:top; }
+  td:first-child, th:first-child{ padding-left:0; }
+  .cal-date{ font-family:var(--mono); color:var(--gold); white-space:nowrap; }
+  .cal-event{ font-weight:600; }
+  .cal-note{ color:var(--text-dim); font-size:11.5px; }
+
+  /* ---------- Alerts ---------- */
+  .alert-form{ display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:8px; margin-bottom:16px; }
+  .alert-form select, .alert-form input, .alert-form button{
+    background:#0e0f12; border:1px solid var(--panel-border); color:var(--text);
+    font-family:var(--mono); font-size:12px; padding:9px 8px; border-radius:6px;
+  }
+  .alert-form button{
+    background:var(--gold); color:#141414; font-weight:600; border:none; cursor:pointer;
+    transition:background 0.15s;
+  }
+  .alert-form button:hover{ background:var(--gold-bright); }
+  .alert-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 12px; background:#0e0f12; border:1px solid var(--panel-border); border-radius:7px; margin-bottom:8px;
+  }
+  .alert-item .lbl{ font-family:var(--mono); font-size:12.5px; }
+  .alert-status{ font-size:10.5px; font-family:var(--mono); padding:3px 8px; border-radius:20px; margin-right:10px; }
+  .alert-status.watch{ background:rgba(154,161,173,0.14); color:var(--neutral); }
+  .alert-status.hit{ background:rgba(224,82,74,0.15); color:var(--bear); }
+  .del-btn{ background:none; border:none; color:var(--text-faint); cursor:pointer; font-size:15px; line-height:1; padding:2px 6px; }
+  .del-btn:hover{ color:var(--bear); }
+  .empty-note{ color:var(--text-faint); font-size:12px; font-family:var(--mono); text-align:center; padding:14px 0; }
+
+  /* ---------- Risk ---------- */
+  .risk-grid{ display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .risk-col h4{ font-family:var(--display); font-size:13px; margin-bottom:10px; display:flex; align-items:center; gap:7px; }
+  .risk-col ul{ padding-left:18px; }
+  .risk-col li{ font-size:12.5px; color:var(--text-dim); line-height:1.65; margin-bottom:6px; }
+  .disclaimer{
+    margin-top:20px; padding-top:16px; border-top:1px solid var(--panel-border);
+    font-size:11px; color:var(--text-faint); line-height:1.6; font-family:var(--mono);
+  }
+
+  ::-webkit-scrollbar{ width:8px; }
+  ::-webkit-scrollbar-thumb{ background:#2a2d33; border-radius:4px; }
+</style>
+</head>
+<body>
+
+  <div class="ticker-wrap">
+    <div class="ticker" id="tickerText"></div>
+  </div>
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div>
+        <h1>AurumAI — XAU/USD Terminal</h1>
+        <p>Gold Market Intelligence · Snapshot Model</p>
+      </div>
+    </div>
+    <div class="meta">
+      <div><span class="dot">●</span> Data snapshot: Jul 1, 2026 — ~08:00 ET</div>
+      <div>Sources: Reuters · FXStreet · TradingEconomics · CNBC · Investing.com</div>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <!-- PRICE -->
+    <div class="panel c-price">
+      <div class="p-eyebrow">01 · Live Price</div>
+      <div class="p-title">XAU/USD Spot</div>
+      <div class="price-big" id="priceBig">$3,975.40</div>
+      <div class="price-change" id="priceChange">▼ -1.05% today · -7.8% YTD</div>
+      <div class="ohlc">
+        <div><span>Open</span><span>$4,016.00</span></div>
+        <div><span>High</span><span>$4,063.00</span></div>
+        <div><span>Low</span><span>$3,943.00</span></div>
+        <div><span>Prev Close</span><span>$4,016.66</span></div>
+        <div><span>52w High</span><span>$5,602.23</span></div>
+        <div><span>52w Low</span><span>$3,247.86</span></div>
+      </div>
+    </div>
+
+    <!-- SENTIMENT -->
+    <div class="panel c-gauge">
+      <div class="p-eyebrow">02 · Sentiment</div>
+      <div class="p-title">Gold Sentiment Score</div>
+      <div class="gauge-wrap">
+        <svg width="220" height="120" viewBox="0 0 220 120">
+          <defs>
+            <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#e0524a"/>
+              <stop offset="50%" stop-color="#9aa1ad"/>
+              <stop offset="100%" stop-color="#3fb95f"/>
+            </linearGradient>
+          </defs>
+          <path d="M 15 110 A 95 95 0 0 1 205 110" fill="none" stroke="#1c1e23" stroke-width="14" stroke-linecap="round"/>
+          <path d="M 15 110 A 95 95 0 0 1 205 110" fill="none" stroke="url(#gaugeGrad)" stroke-width="14" stroke-linecap="round" opacity="0.9"/>
+          <line id="needle" x1="110" y1="110" x2="110" y2="30" stroke="#e9c874" stroke-width="3" stroke-linecap="round" transform="rotate(-54 110 110)"/>
+          <circle cx="110" cy="110" r="6" fill="#e9c874"/>
+        </svg>
+        <div class="gauge-label">Bearish</div>
+        <div class="gauge-score">Score: 28 / 100</div>
+      </div>
+      <ul class="driver-list">
+        <li>Fed policy (hawkish) <span class="tag bear">Bear</span></li>
+        <li>USD strength (DXY ~101.2) <span class="tag bear">Bear</span></li>
+        <li>Treasury yields (elevated) <span class="tag bear">Bear</span></li>
+        <li>Sticky core inflation <span class="tag mixed">Mixed</span></li>
+        <li>Iran risk premium (easing) <span class="tag bear">Bear</span></li>
+        <li>Central bank buying <span class="tag bull">Bull</span></li>
+      </ul>
+    </div>
+
+    <!-- CURRENCY STRENGTH -->
+    <div class="panel c-currency">
+      <div class="p-eyebrow">03 · Currency Strength</div>
+      <div class="p-title">Strength Meter vs USD</div>
+      <div id="currencyList"></div>
+      <div class="feed-why" style="margin-top:10px;">USD strength is the dominant near-term headwind for gold — DXY ~101.2, on pace for its strongest month since July 2025.</div>
+    </div>
+
+    <!-- NEWS -->
+    <div class="panel c-news">
+      <div class="p-eyebrow">04 · Gold News</div>
+      <div class="p-title">Latest Headlines</div>
+      <div id="newsFeed"></div>
+    </div>
+
+    <!-- STATEMENTS -->
+    <div class="panel c-statements">
+      <div class="p-eyebrow">05 · Official Statements</div>
+      <div class="p-title">Central Bank & Fed Commentary</div>
+      <div id="statementsFeed"></div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div class="panel c-calendar">
+      <div class="p-eyebrow">06 · Economic Calendar</div>
+      <div class="p-title">Upcoming High-Impact Events</div>
+      <table>
+        <thead><tr><th>Date</th><th>Event</th><th>Prev / Expected</th><th>Impact</th></tr></thead>
+        <tbody id="calendarBody"></tbody>
+      </table>
+    </div>
+
+    <!-- ALERTS -->
+    <div class="panel c-alerts">
+      <div class="p-eyebrow">07 · Price Alerts</div>
+      <div class="p-title">Your Active Alerts</div>
+      <div class="alert-form">
+        <select id="alertType">
+          <option value="above">Above</option>
+          <option value="below">Below</option>
+        </select>
+        <input type="number" id="alertLevel" placeholder="e.g. 3950" step="0.01">
+        <input type="text" id="alertLabel" placeholder="label (optional)">
+        <button onclick="addAlert()">Add</button>
+      </div>
+      <div id="alertsList"></div>
+    </div>
+
+    <!-- RISK -->
+    <div class="panel c-risk">
+      <div class="p-eyebrow">08 · Risk Summary</div>
+      <div class="p-title">Key Scenarios to Watch</div>
+      <div class="risk-grid">
+        <div class="risk-col">
+          <h4><span class="tag bear">Downside risk</span></h4>
+          <ul>
+            <li>Strong NFP beat (Jul 2, consensus ~115K) + hawkish Warsh commentary could push DXY toward 101.7–102.</li>
+            <li>A confirmed break below $3,940–$3,960 support opens room toward the $3,850 region.</li>
+            <li>Further Fed task-force signals on balance-sheet reduction would keep real yields elevated.</li>
+          </ul>
+        </div>
+        <div class="risk-col">
+          <h4><span class="tag bull">Upside risk</span></h4>
+          <ul>
+            <li>A soft NFP miss (below 100K) compresses September hike odds and could trigger a sharp short-covering rally.</li>
+            <li>Renewed Iran / Strait of Hormuz escalation would restore the safe-haven bid quickly.</li>
+            <li>Record central-bank gold purchases remain a structural floor beneath price action.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="disclaimer">
+        This dashboard is a snapshot model built from research at the time of generation (Jul 1, 2026) — it does not stream live prices. Figures vary slightly across data providers due to feed timing and spreads. Nothing here is investment advice or a price guarantee; verify against a live broker feed before trading. Ask AurumAI to refresh this snapshot at any time.
+      </div>
+    </div>
+
+  </div>
+
+<script>
+  // ---------------- DATA (research snapshot, Jul 1 2026) ----------------
+  const currentPrice = 3975.40;
+
+  const currencies = [
+    {code:'USD', pct:100, dir:'bull', note:'DXY ~101.2, strongest monthly run since Jul 2025'},
+    {code:'CHF', pct:78, dir:'mixed', note:'Relative resilience'},
+    {code:'CAD', pct:68, dir:'mixed', note:'Tracking broad USD strength'},
+    {code:'GBP', pct:58, dir:'mixed', note:'BoE hold; Bailey moderately hawkish tone'},
+    {code:'EUR', pct:44, dir:'bear', note:'Soft eurozone inflation, ECB less hawkish'},
+    {code:'AUD', pct:34, dir:'bear', note:'Commodity-currency drag'},
+    {code:'NZD', pct:28, dir:'bear', note:'Commodity-linked weakness'},
+    {code:'JPY', pct:14, dir:'bear', note:'USD/JPY at a four-decade high (~162.7)'},
+  ];
+
+  const news = [
+    {title:'Gold slips below $4,000, near 8-month low', impact:'bear', source:'Reuters / TradingEconomics · 3h', why:'Strong JOLTS data (2-yr high in openings) reinforced Fed rate-hike expectations, pressuring non-yielding bullion.'},
+    {title:'Gold posts worst quarterly decline since 2013', impact:'bear', source:'Market wrap · today', why:'Fell from ~$4,700 to ~$4,015 this quarter as war-driven inflation fears fed a hawkish Fed repricing.'},
+    {title:'Central banks file a record gold buy signal', impact:'bull', source:'Goldsilver.com · 2d', why:'Structural official-sector demand continues even as speculative positioning turns bearish.'},
+    {title:'OCBC cuts year-end gold target to $4,360', impact:'bear', source:'Analyst note · today', why:'Cut from $5,100 on rising yields and sustained dollar strength.'},
+  ];
+
+  const statements = [
+    {name:'Kevin Warsh — Fed Chair', venue:'ECB Forum, Sintra · Jul 1', quote:'We\u2019ve all looked around, and we\u2019ve seen that prices are too high.', impact:'bear'},
+    {name:'Beth Hammack — Cleveland Fed', venue:'CNBC interview · Jun 30', quote:'Inflation is still too high, Fed may need to consider rate hikes.', impact:'bear'},
+    {name:'Andrew Bailey — BoE Governor', venue:'ECB Forum, Sintra · Jul 1', quote:'We look at the increase in leverage in core government bond markets... those things are changing.', impact:'mixed'},
+    {name:'Christine Lagarde — ECB President', venue:'ECB Forum, Sintra · Jul 1', quote:'We depend on each other... there will be healthy competition, I\u2019m sure.', impact:'mixed'},
+  ];
+
+  const calendar = [
+    {date:'Jul 1', event:'ADP Employment + ISM Manufacturing PMI', note:'PMI expected unchanged at 54', impact:'bear'},
+    {date:'Jul 2', event:'Non-Farm Payrolls + Unemployment Rate', note:'NFP consensus ~115,000 · unemployment ~4.3%', impact:'bear'},
+    {date:'Jul 3', event:'US markets closed', note:'Independence Day holiday', impact:'mixed'},
+    {date:'Jul 6', event:'Services PMI (June)', note:'Moderate volatility expected', impact:'mixed'},
+    {date:'Late Jul', event:'FOMC Rate Decision', note:'66.3% priced probability of a hold at 3.50\u20133.75%', impact:'bear'},
+  ];
+
+  const tickerFacts = [
+    'XAU/USD $3,975.40 <span class="t-bear">▼ -1.05%</span>',
+    'DXY <b>101.2</b> <span class="t-bull">▲</span> strongest month since Jul 2025',
+    'NFP release <b>Jul 2</b> — consensus ~115,000',
+    'Fed Chair Warsh: "prices are too high" — Sintra, Jul 1',
+    'Gold Sentiment Score: <b>28/100 — Bearish</b>',
+    'USD/JPY <b>162.7</b> — four-decade high',
+    'Support zone <b>$3,943–$3,980</b> · Resistance <b>$4,120–$4,140</b>',
+    'Gold on track for worst quarter since 2013',
+  ];
+
+  // ---------------- RENDER ----------------
+  function tagClass(impact){ return impact === 'bull' ? 'bull' : impact === 'bear' ? 'bear' : 'mixed'; }
+  function tagLabel(impact){ return impact === 'bull' ? 'Bullish' : impact === 'bear' ? 'Bearish' : 'Neutral'; }
+
+  document.getElementById('tickerText').innerHTML =
+    tickerFacts.map(f => `<span>${f}</span>`).join('') +
+    tickerFacts.map(f => `<span>${f}</span>`).join(''); // duplicate for seamless loop
+
+  document.getElementById('currencyList').innerHTML = currencies.map((c,i) => {
+    const color = c.dir === 'bull' ? 'var(--bull)' : c.dir === 'bear' ? 'var(--bear)' : 'var(--gold)';
+    return `<div class="cur-row">
+      <span class="cur-rank">${i+1}</span>
+      <span class="cur-code">${c.code}</span>
+      <span class="cur-bar-bg"><span class="cur-bar-fill" style="width:${c.pct}%; background:${color};"></span></span>
+      <span class="cur-pct">${c.pct}</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('newsFeed').innerHTML = news.map(n => `
+    <div class="feed-item">
+      <div class="feed-head">
+        <div class="feed-title">${n.title}</div>
+        <span class="tag ${tagClass(n.impact)}">${tagLabel(n.impact)}</span>
+      </div>
+      <div class="feed-source">${n.source}</div>
+      <div class="feed-why">${n.why}</div>
+    </div>`).join('');
+
+  document.getElementById('statementsFeed').innerHTML = statements.map(s => `
+    <div class="feed-item">
+      <div class="feed-head">
+        <div class="stmt-name">${s.name}</div>
+        <span class="tag ${tagClass(s.impact)}">${tagLabel(s.impact)}</span>
+      </div>
+      <div class="feed-source">${s.venue}</div>
+      <div class="stmt-quote">"${s.quote}"</div>
+    </div>`).join('');
+
+  document.getElementById('calendarBody').innerHTML = calendar.map(c => `
+    <tr>
+      <td class="cal-date">${c.date}</td>
+      <td class="cal-event">${c.event}</td>
+      <td class="cal-note">${c.note}</td>
+      <td><span class="tag ${tagClass(c.impact)}">${tagLabel(c.impact)}</span></td>
+    </tr>`).join('');
+
+  // ---------------- ALERTS (persisted via window.storage, personal) ----------------
+  const ALERT_KEY = 'gold_price_alerts_v1';
+
+  async function loadAlerts(){
+    try{
+      const res = await window.storage.get(ALERT_KEY, false);
+      return res && res.value ? JSON.parse(res.value) : [];
+    }catch(e){
+      return [];
+    }
+  }
+
+  async function saveAlerts(alerts){
+    try{
+      await window.storage.set(ALERT_KEY, JSON.stringify(alerts), false);
+    }catch(e){
+      console.error('Could not save alerts', e);
+    }
+  }
+
+  async function renderAlerts(){
+    const list = document.getElementById('alertsList');
+    list.innerHTML = `<div class="empty-note">Loading alerts…</div>`;
+    const alerts = await loadAlerts();
+    if(!alerts.length){
+      list.innerHTML = `<div class="empty-note">No alerts yet — add one above.<br>e.g. "Below 3950" or "Above 4100"</div>`;
+      return;
+    }
+    list.innerHTML = alerts.map((a, idx) => {
+      const triggered = a.type === 'above' ? currentPrice >= a.level : currentPrice <= a.level;
+      return `<div class="alert-item">
+        <span class="lbl">${a.type === 'above' ? '▲ Above' : '▼ Below'} $${Number(a.level).toLocaleString()} ${a.label ? '— ' + a.label : ''}</span>
+        <span>
+          <span class="alert-status ${triggered ? 'hit' : 'watch'}">${triggered ? 'TRIGGERED' : 'WATCHING'}</span>
+          <button class="del-btn" onclick="removeAlert(${idx})">✕</button>
+        </span>
+      </div>`;
+    }).join('');
+  }
+
+  async function addAlert(){
+    const type = document.getElementById('alertType').value;
+    const levelInput = document.getElementById('alertLevel');
+    const labelInput = document.getElementById('alertLabel');
+    const level = parseFloat(levelInput.value);
+    if(isNaN(level) || level <= 0) return;
+    const alerts = await loadAlerts();
+    alerts.push({type, level, label: labelInput.value.trim()});
+    await saveAlerts(alerts);
+    levelInput.value = '';
+    labelInput.value = '';
+    renderAlerts();
+  }
+
+  async function removeAlert(idx){
+    const alerts = await loadAlerts();
+    alerts.splice(idx, 1);
+    await saveAlerts(alerts);
+    renderAlerts();
+  }
+
+  renderAlerts();
+</script>
+</body>
+</html>
